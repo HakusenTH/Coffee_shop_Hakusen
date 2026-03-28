@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coffee Shop Dashboard - KPI Analytics</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --primary: #2C1810;
+            --secondary: #8B4513;
+            --accent: #D4A574;
+            --light: #F5F0EB;
+            --white: #FFFFFF;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --info: #17a2b8;
+            --purple: #6f42c1;
+            --pink: #e83e8c;
+            --teal: #20c997;
+            --orange: #fd7e14;
+            --sales: #3B82F6;
+            --productivity: #10B981;
+            --customer: #8B5CF6;
+            --channel: #F59E0B;
+            --product: #EC4899;
+            --price: #EF4444;
+        }
+
+        body {
+            font-size: 16px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .dashboard-container {
+            max-width: 1550px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border-radius: 20px;
+            padding: 25px 35px;
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+
+        .header h1 {
+            color: var(--white);
+            font-size: 1.8rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .header h1 span {
+            font-size: 2.2rem;
+        }
+
+        .header-info {
+            color: var(--accent);
+            font-size: 0.95rem;
+        }
+
+        .import-section {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .import-btn {
+            background: linear-gradient(135deg, var(--accent) 0%, #c9a67a 100%);
+            color: var(--primary);
+            border: none;
+            padding: 12px 25px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .import-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(212, 165, 116, 0.4);
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        /* Bento Grid */
+        .bento-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: auto auto auto;
+            gap: 20px;
+        }
+
+        /* Card Styles */
+        .bento-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .bento-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--light);
+        }
+
+        .card-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: white;
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        /* Dimension Colors */
+        .sales .card-icon { background: linear-gradient(135deg, var(--sales), #60a5fa); }
+        .sales { border-top: 4px solid var(--sales); }
+        
+        .productivity .card-icon { background: linear-gradient(135deg, var(--productivity), #34d399); }
+        .productivity { border-top: 4px solid var(--productivity); }
+        
+        .customer .card-icon { background: linear-gradient(135deg, var(--customer), #a78bfa); }
+        .customer { border-top: 4px solid var(--customer); }
+        
+        .channel .card-icon { background: linear-gradient(135deg, var(--channel), #fbbf24); }
+        .channel { border-top: 4px solid var(--channel); }
+        
+        .product .card-icon { background: linear-gradient(135deg, var(--product), #f472b6); }
+        .product { border-top: 4px solid var(--product); }
+        
+        .price .card-icon { background: linear-gradient(135deg, var(--price), #f87171); }
+        .price { border-top: 4px solid var(--price); }
+
+        /* KPI Items */
+        .kpi-item {
+            background: var(--light);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+        }
+
+        .kpi-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .kpi-label {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .kpi-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .kpi-value.positive { color: var(--success); }
+        .kpi-value.negative { color: var(--danger); }
+        .kpi-value.warning { color: var(--warning); }
+
+        .kpi-sub {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 5px;
+        }
+
+        /* Grid Placement */
+        .card-sales { grid-column: span 2; grid-row: span 1; }
+        .card-productivity { grid-column: span 2; grid-row: span 1; }
+        .card-customer { grid-column: span 2; grid-row: span 1; }
+        .card-channel { grid-column: span 2; grid-row: span 1; }
+        .card-product { grid-column: span 2; grid-row: span 1; }
+        .card-price { grid-column: span 2; grid-row: span 1; }
+
+        /* Summary Cards Row */
+        .summary-row {
+            grid-column: span 6;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 15px;
+        }
+
+        .summary-card {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            color: white;
+        }
+
+        .summary-card .label {
+            font-size: 0.85rem;
+            opacity: 0.9;
+            margin-bottom: 8px;
+        }
+
+        .summary-card .value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--accent);
+        }
+
+        /* Charts placeholder */
+        .chart-container {
+            background: var(--light);
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 12px;
+            min-height: 100px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .chart-container:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transform: scale(1.01);
+        }
+
+        .mini-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 4px;
+            height: 80px;
+        }
+
+        .mini-bar {
+            flex: 1;
+            background: linear-gradient(to top, var(--secondary), var(--accent));
+            border-radius: 4px 4px 0 0;
+            transition: height 0.3s ease;
+        }
+
+        /* Tables */
+        .mini-table {
+            width: 100%;
+            font-size: 0.85rem;
+        }
+
+        .mini-table th, .mini-table td {
+            padding: 8px;
+            text-align: left;
+        }
+
+        .mini-table th {
+            color: #666;
+            font-weight: 600;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .mini-table td {
+            border-bottom: 1px solid #eee;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-success { background: #d4edda; color: #155724; }
+        .badge-warning { background: #fff3cd; color: #856404; }
+        .badge-info { background: #d1ecf1; color: #0c5460; }
+
+        /* Bar Chart */
+        .bar-chart {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .bar-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .bar-label {
+            width: 80px;
+            font-size: 0.75rem;
+            color: #666;
+        }
+
+        .bar-track {
+            flex: 1;
+            height: 20px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .bar-value {
+            width: 50px;
+            font-size: 0.75rem;
+            color: #666;
+            text-align: right;
+        }
+
+        /* Progress */
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        /* No Data State */
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .no-data-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+
+        /* Popup Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: modalSlide 0.3s ease;
+        }
+
+        @keyframes modalSlide {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--light);
+        }
+
+        .modal-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .modal-close {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            border: none;
+            background: var(--light);
+            color: var(--primary);
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .modal-close:hover {
+            background: var(--danger);
+            color: white;
+        }
+
+        .modal-body {
+            font-size: 1rem;
+            line-height: 1.8;
+        }
+
+        .modal-body .label {
+            font-weight: 600;
+            color: var(--secondary);
+            margin-top: 15px;
+            display: block;
+        }
+
+        .modal-body .value {
+            color: var(--primary);
+            background: var(--light);
+            padding: 10px 15px;
+            border-radius: 10px;
+            margin-top: 5px;
+        }
+
+        /* Cross Filter Active State */
+        .filter-active {
+            position: relative;
+        }
+
+        .filter-active::after {
+            content: '✓';
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 20px;
+            height: 20px;
+            background: var(--success);
+            color: white;
+            border-radius: 50%;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Clickable elements */
+        .kpi-label, .bar-row, .mini-bar, .summary-card {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .kpi-label:hover, .bar-row:hover, .mini-bar:hover, .summary-card:hover {
+            color: var(--secondary);
+            transform: scale(1.02);
+        }
+
+        /* Clear Filter Button */
+        .clear-filter-btn {
+            display: none;
+            background: linear-gradient(135deg, var(--danger), #dc3545);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            margin-left: 15px;
+        }
+
+        .clear-filter-btn.active {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Filter Info */
+        .filter-info {
+            display: none;
+            background: var(--light);
+            padding: 10px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .filter-info.active {
+            display: flex;
+        }
+
+        .filter-info-text {
+            color: var(--primary);
+            font-weight: 500;
+        }
+
+        /* Responsive */
+        @media (max-width: 1400px) {
+            .bento-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .summary-row {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .card-sales, .card-productivity, .card-customer,
+            .card-channel, .card-product, .card-price {
+                grid-column: span 2;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .bento-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .summary-row {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .card-sales, .card-productivity, .card-customer,
+            .card-channel, .card-product, .card-price {
+                grid-column: span 1;
+            }
+            .header {
+                flex-direction: column;
+                gap: 20px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <header class="header">
+            <div>
+                <h1><span>☕</span> Coffee Shop Analytics Dashboard</h1>
+                <div class="header-info">KPI Monitoring & Business Intelligence</div>
+            </div>
+            <div class="import-section">
+                <label class="import-btn" for="fileInput">
+                    📁 Import Excel/CSV
+                </label>
+                <input type="file" id="fileInput" class="file-input" accept=".csv,.xlsx,.xls">
+                <button class="import-btn" onclick="loadSampleData()" style="background: linear-gradient(135deg, #10B981, #34d399);">
+                    📊 Load Sample Data
+                </button>
+            </div>
+        </header>
+
+        <!-- Bento Grid -->
+        <div class="bento-grid">
+            <!-- Summary Row -->
+            <div class="summary-row">
+                <div class="summary-card">
+                    <div class="label">Total Revenue</div>
+                    <div class="value" id="totalRevenue">-</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Total Orders</div>
+                    <div class="value" id="totalOrders">-</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Average Order Value</div>
+                    <div class="value" id="avgOrderValue">-</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Total Items Sold</div>
+                    <div class="value" id="totalItems">-</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">New Customers</div>
+                    <div class="value" id="newCustomers">-</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Avg Price/Item</div>
+                    <div class="value" id="avgPrice">-</div>
+                </div>
+            </div>
+
+            <!-- Sales Card -->
+            <div class="bento-card card-sales sales">
+                <div class="card-header">
+                    <div class="card-icon">💰</div>
+                    <div class="card-title">ยอดขาย (Sales)</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Total Revenue</div>
+                    <div class="kpi-value" id="kpiTotalRevenue">-</div>
+                    <div class="kpi-sub">รายได้รวมทั้งหมด</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Average Order Value (AOV)</div>
+                    <div class="kpi-value positive" id="kpiAOV">-</div>
+                    <div class="kpi-sub">มูลค่าเฉลี่ยต่อออร์เดอร์</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Discount Rate</div>
+                    <div class="kpi-value" id="kpiDiscountRate">-</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="discountProgress" style="width: 0%; background: var(--danger);"></div>
+                    </div>
+                    <div class="kpi-sub">ควร < 10%</div>
+                </div>
+            </div>
+
+            <!-- Productivity Card -->
+            <div class="bento-card card-productivity productivity">
+                <div class="card-header">
+                    <div class="card-icon">⚡</div>
+                    <div class="card-title">ผลิตภาพ (Productivity)</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Items per Order</div>
+                    <div class="kpi-value positive" id="kpiItemsPerOrder">-</div>
+                    <div class="kpi-sub">จำนวนรายการเฉลี่ยต่อออร์เดอร์</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Add-on Attachment Rate</div>
+                    <div class="kpi-value" id="kpiAddonRate">-</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="addonProgress" style="width: 0%; background: var(--productivity);"></div>
+                    </div>
+                    <div class="kpi-sub">อัตราการซื้อของเพิ่ม</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Hot vs Iced Ratio</div>
+                    <div class="kpi-value" id="kpiHotIced">-</div>
+                    <div class="kpi-sub">สัดส่วนร้อน : เย็น</div>
+                </div>
+            </div>
+
+            <!-- Customer Card -->
+            <div class="bento-card card-customer customer">
+                <div class="card-header">
+                    <div class="card-icon">👥</div>
+                    <div class="card-title">ลูกค้า (Customer)</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">New vs Returning Ratio</div>
+                    <div class="kpi-value" id="kpiCustomerMix">-</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="retentionProgress" style="width: 0%; background: var(--customer);"></div>
+                    </div>
+                    <div class="kpi-sub">ลูกค้าใหม่ : ลูกค้ากลับ</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Customer Retention Rate</div>
+                    <div class="kpi-value positive" id="kpiRetention">-</div>
+                    <div class="kpi-sub">เป้า > 70%</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Promo Conversion Rate</div>
+                    <div class="kpi-value" id="kpiPromo">-</div>
+                    <div class="kpi-sub">อัตราการใช้โปรโมชัน</div>
+                </div>
+            </div>
+
+            <!-- Channel Card -->
+            <div class="bento-card card-channel channel">
+                <div class="card-header">
+                    <div class="card-icon">📍</div>
+                    <div class="card-title">ช่องทาง (Channel)</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Channel Revenue Mix</div>
+                    <div class="chart-container">
+                        <div class="bar-chart" id="channelChart"></div>
+                    </div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Walk-in vs Delivery</div>
+                    <div class="kpi-value" id="kpiWalkinDelivery">-</div>
+                    <div class="kpi-sub">สัดส่วน Walk-in : Delivery</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Payment Method Mix</div>
+                    <div class="chart-container">
+                        <div class="bar-chart" id="paymentChart"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product Card -->
+            <div class="bento-card card-product product">
+                <div class="card-header">
+                    <div class="card-icon">🧾</div>
+                    <div class="card-title">สินค้า/เมนู (Product)</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Top Selling Products</div>
+                    <div class="chart-container" style="max-height: 150px; overflow-y: auto;">
+                        <table class="mini-table" id="topProductsTable">
+                            <thead>
+                                <tr>
+                                    <th>สินค้า</th>
+                                    <th>Qty</th>
+                                    <th>ยอด</th>
+                                </tr>
+                            </thead>
+                            <tbody id="topProductsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Category Revenue Mix</div>
+                    <div class="chart-container">
+                        <div class="bar-chart" id="categoryChart"></div>
+                    </div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Size Preference</div>
+                    <div class="chart-container">
+                        <div class="bar-chart" id="sizeChart"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Price Card -->
+            <div class="bento-card card-price price">
+                <div class="card-header">
+                    <div class="card-icon">💵</div>
+                    <div class="card-title">ราคา (Price)</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Average Price per Item</div>
+                    <div class="kpi-value positive" id="kpiAvgPrice">-</div>
+                    <div class="kpi-sub">ราคาเฉลี่ยต่อรายการ</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Average Discount per Order</div>
+                    <div class="kpi-value" id="kpiAvgDiscount">-</div>
+                    <div class="kpi-sub">ควร < 10 บาท</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Daily Revenue Pattern</div>
+                    <div class="chart-container">
+                        <div class="mini-chart" id="dailyChart"></div>
+                    </div>
+                </div>
+                <div class="kpi-item">
+                    <div class="kpi-label">Hourly Revenue Pattern</div>
+                    <div class="chart-container">
+                        <div class="mini-chart" id="hourlyChart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let globalData = [];
+        let filteredData = [];
+        let activeFilters = {};
+
+        // KPI Descriptions Data
+        const kpiDescriptions = {
+            'Total Revenue': {
+                description: 'รายได้รวมจากการขายทั้งหมด',
+                interpretation: 'ยิ่งสูงยิ่งดี แสดงถึงขนาดธุรกิจ',
+                calculation: 'SUM(net_sales_thb)'
+            },
+            'Average Order Value': {
+                description: 'มูลค่าคำสั่งซื้อเฉลี่ยต่อออร์เดอร์',
+                interpretation: 'ยิ่งสูง = ลูกค้าซื้อมากขึ้นต่อครั้ง',
+                calculation: 'SUM(net_sales_thb) / COUNT(DISTINCT order_id)'
+            },
+            'Discount Rate': {
+                description: 'สัดส่วนส่วนลดต่อยอดขาย',
+                interpretation: 'ควร < 10% สูงเกินไปลดกำไร',
+                calculation: 'SUM(discount_thb) / SUM(unit_price_thb * qty) * 100'
+            },
+            'Items per Order': {
+                description: 'จำนวนรายการเฉลี่ยต่อคำสั่งซื้อ',
+                interpretation: 'ยิ่งสูง = upselling ดี',
+                calculation: 'SUM(qty) / COUNT(DISTINCT order_id)'
+            },
+            'Add-on Attachment Rate': {
+                description: 'อัตราการซื้อสินค้าเพิ่มเติม',
+                interpretation: 'ยิ่งสูง = เพิ่มยอดขายได้ดี',
+                calculation: "COUNT(where add_on != 'None') / COUNT(*) * 100"
+            },
+            'Hot vs Iced Ratio': {
+                description: 'สัดส่วนร้อน vs เย็น',
+                interpretation: 'ติดตามตามฤดูกาล',
+                calculation: "COUNT(hot_iced='Hot') / COUNT(hot_iced='Iced')"
+            },
+            'New vs Returning Ratio': {
+                description: 'สัดส่วนลูกค้าใหม่ vs ลูกค้าประจำ',
+                interpretation: 'ควรมีลูกค้าประจำมากกว่า 60%',
+                calculation: "COUNT(customer_type='Returning') / COUNT(*) * 100"
+            },
+            'Customer Retention Rate': {
+                description: 'อัตราการรักษาลูกค้า',
+                interpretation: 'เป้า > 70%',
+                calculation: "1 - (COUNT(customer_type='New') / COUNT(DISTINCT customer_type))"
+            },
+            'Promo Conversion Rate': {
+                description: 'อัตราการใช้โปรโมชั่น',
+                interpretation: 'วัดประสิทธิภาพโปรโมชั่น',
+                calculation: 'SUM(promo_flag) / COUNT(*) * 100'
+            },
+            'Channel Revenue Mix': {
+                description: 'สัดส่วนยอดขายตามช่องทาง',
+                interpretation: 'ควรมีหลายช่องทางสมดุล',
+                calculation: 'SUM(net_sales_thb) GROUP BY channel / Total Revenue * 100'
+            },
+            'Walk-in vs Delivery Ratio': {
+                description: 'สัดส่วน Walk-in vs Delivery',
+                interpretation: 'Walk-in มี margin ดีกว่า',
+                calculation: "COUNT(channel='Walk-in') / COUNT(channel='Delivery')"
+            },
+            'Payment Method Mix': {
+                description: 'สัดส่วนวิธีการชำระเงิน',
+                interpretation: 'QR ควรเป็นหลัก',
+                calculation: 'COUNT(payment_method) GROUP BY payment_method / COUNT(*) * 100'
+            },
+            'Top Selling Products': {
+                description: 'สินค้าขายดีที่สุด N อันดับ',
+                interpretation: 'โฟกัสสินค้าขายดี',
+                calculation: 'SUM(qty) GROUP BY menu_item ORDER BY DESC'
+            },
+            'Category Revenue Mix': {
+                description: 'สัดส่วนยอดขายตามหมวดหมู่',
+                interpretation: 'Coffee ควรเป็นหลัก',
+                calculation: 'SUM(net_sales_thb) GROUP BY category / Total Revenue * 100'
+            },
+            'Size Preference': {
+                description: 'สัดส่วนขนาดที่ขายมากที่สุด',
+                interpretation: 'สั่งซื้อตาม inventory',
+                calculation: 'COUNT(size) GROUP BY size / COUNT(*) * 100'
+            },
+            'Average Price per Item': {
+                description: 'ราคาเฉลี่ยต่อรายการ',
+                interpretation: 'วัด pricing power',
+                calculation: 'SUM(net_sales_thb) / SUM(qty)'
+            },
+            'Average Discount per Order': {
+                description: 'ส่วนลดเฉลี่ยต่อคำสั่งซื้อ',
+                interpretation: 'ควร < 10 บาท',
+                calculation: 'SUM(discount_thb) / COUNT(DISTINCT order_id)'
+            },
+            'Daily Revenue Pattern': {
+                description: 'ยอดขายรายวัน',
+                interpretation: 'เปรียบเทียบวันธรรมดา vs วันหยุด',
+                calculation: 'SUM(net_sales_thb) GROUP BY day_of_week'
+            },
+            'Hourly Revenue Pattern': {
+                description: 'ยอดขายรายชั่วโมง',
+                interpretation: 'หา Prime Hours',
+                calculation: 'SUM(net_sales_thb) GROUP BY hour'
+            }
+        };
+
+        // Show KPI Description Modal
+        function showKPIDescription(kpiName) {
+            const kpi = kpiDescriptions[kpiName];
+            if (!kpi) return;
+
+            document.getElementById('modalTitle').textContent = kpiName;
+            document.getElementById('modalDescription').textContent = kpi.description;
+            document.getElementById('modalInterpretation').textContent = kpi.interpretation;
+            document.getElementById('modalCalculation').textContent = kpi.calculation;
+            
+            document.getElementById('kpiModal').classList.add('active');
+        }
+
+        // Close Modal
+        function closeModal(event) {
+            if (!event || event.target === document.getElementById('kpiModal')) {
+                document.getElementById('kpiModal').classList.remove('active');
+            }
+        }
+
+        // Cross Filtering Functions
+        function applyFilter(filterType, filterValue) {
+            if (!filterValue) {
+                clearAllFilters();
+                return;
+            }
+
+            activeFilters[filterType] = filterValue;
+            
+            // Filter data
+            filteredData = globalData.filter(row => {
+                for (const [type, value] of Object.entries(activeFilters)) {
+                    if (type === 'category' && row.category !== value) return false;
+                    if (type === 'channel' && row.channel !== value) return false;
+                    if (type === 'customer_type' && row.customer_type !== value) return false;
+                    if (type === 'payment_method' && row.payment_method !== value) return false;
+                    if (type === 'day_of_week' && row.day_of_week !== value) return false;
+                    if (type === 'size' && row.size !== value) return false;
+                    if (type === 'hot_iced' && row.hot_iced !== value) return false;
+                    if (type === 'time_slot' && row.time_slot !== value) return false;
+                }
+                return true;
+            });
+
+            // Show filter info
+            const filterInfo = document.getElementById('filterInfo');
+            const filterInfoText = document.getElementById('filterInfoText');
+            const clearBtn = document.getElementById('clearFilterBtn');
+            
+            const filterText = Object.entries(activeFilters)
+                .map(([type, value]) => `${type}: ${value}`)
+                .join(' | ');
+            
+            filterInfoText.textContent = filterText;
+            filterInfo.classList.add('active');
+            clearBtn.classList.add('active');
+
+            // Recalculate KPIs with filtered data
+            calculateKPIs();
+        }
+
+        function clearAllFilters() {
+            activeFilters = {};
+            filteredData = [];
+            
+            document.getElementById('filterInfo').classList.remove('active');
+            document.getElementById('clearFilterBtn').classList.remove('active');
+            
+            // Recalculate with all data
+            calculateKPIs();
+        }
+
+        // Add click handlers to charts for cross filtering
+        function addChartClickHandlers() {
+            console.log('Adding chart click handlers...');
+            
+            // Channel chart - click on bar-row
+            document.querySelectorAll('#channelChart .bar-row').forEach(row => {
+                row.style.cursor = 'pointer';
+                row.onclick = function() {
+                    const label = this.querySelector('.bar-label').textContent.trim();
+                    console.log('Channel clicked:', label);
+                    let filterValue = label;
+                    if (label.includes('Walk-in')) filterValue = 'Walk-in';
+                    else if (label.includes('Grab')) filterValue = 'Grab/Delivery';
+                    else if (label.includes('Line')) filterValue = 'Line Man/Delivery';
+                    applyFilter('channel', filterValue);
+                };
+            });
+
+            // Category chart
+            document.querySelectorAll('#categoryChart .bar-row').forEach(row => {
+                row.style.cursor = 'pointer';
+                row.onclick = function() {
+                    const label = this.querySelector('.bar-label').textContent.trim();
+                    console.log('Category clicked:', label);
+                    applyFilter('category', label);
+                };
+            });
+
+            // Size chart
+            document.querySelectorAll('#sizeChart .bar-row').forEach(row => {
+                row.style.cursor = 'pointer';
+                row.onclick = function() {
+                    const label = this.querySelector('.bar-label').textContent.trim();
+                    console.log('Size clicked:', label);
+                    applyFilter('size', label);
+                };
+            });
+
+            // Payment chart
+            document.querySelectorAll('#paymentChart .bar-row').forEach(row => {
+                row.style.cursor = 'pointer';
+                row.onclick = function() {
+                    const label = this.querySelector('.bar-label').textContent.trim();
+                    console.log('Payment clicked:', label);
+                    let filterValue = label;
+                    if (label.includes('QR')) filterValue = 'QR/PromptPay';
+                    applyFilter('payment_method', filterValue);
+                };
+            });
+
+            // Daily chart - click on mini-bar
+            document.querySelectorAll('#dailyChart .mini-bar').forEach((bar, index) => {
+                bar.style.cursor = 'pointer';
+                const dayMap = {0:'Mon', 1:'Tue', 2:'Wed', 3:'Thu', 4:'Fri', 5:'Sat', 6:'Sun'};
+                bar.onclick = function() {
+                    const day = dayMap[index];
+                    console.log('Day clicked:', day);
+                    applyFilter('day_of_week', day);
+                };
+            });
+            
+            console.log('Chart handlers added!');
+        }
+
+        // File Import Handler
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                globalData = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+                processData();
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // Load Sample Data from file
+        async function loadSampleData() {
+            try {
+                const response = await fetch('coffee_sales_group1_realistic_1500rows.csv');
+                if (!response.ok) throw new Error('File not found');
+                const csvText = await response.text();
+                parseCSV(csvText);
+            } catch (error) {
+                // Fallback to embedded sample if file not found
+                const csvData = `order_id,order_date,day_of_week,hour,time_slot,menu_item,category,hot_iced,size,qty,unit_price_thb,discount_thb,net_sales_thb,channel,payment_method,promo_flag,customer_type,add_on
+ORD2601131000000,2026-01-13,Tue,10,Morning Peak,Matcha Latte,Tea,Iced,M,1,95,0,95,Line Man/Delivery,QR/PromptPay,0,Returning,None
+ORD2601200900001,2025-01-20,Tue,9,Morning Peak,Iced Latte,Coffee,Iced,M,1,90,0,90,Walk-in,QR/PromptPay,0,New,None
+ORD2601101000002,2025-01-10,Sat,10,Morning Peak,Yuzu Soda,Soda,Iced,M,2,95,0,190,Walk-in,QR/PromptPay,0,Returning,None
+ORD2601221600003,2025-01-22,Thu,16,Late,Matcha Latte,Tea,Iced,M,1,95,0,95,Walk-in,QR/PromptPay,0,Returning,None
+ORD2601161000004,2025-01-16,Fri,10,Morning Peak,Americano,Coffee,Hot,M,2,70,0,140,Grab/Delivery,Cash,0,New,None
+ORD2601241500005,2026-01-24,Sat,15,Afternoon Peak,Cold Brew,Coffee,Iced,M,2,110,0,220,Walk-in,QR/PromptPay,0,Returning,None
+ORD2601131500006,2026-01-13,Tue,15,Afternoon Peak,Matcha Latte,Tea,Iced,M,1,95,0,95,Line Man/Delivery,QR/PromptPay,0,New,None
+ORD2601231400007,2026-01-23,Fri,14,Afternoon Peak,Decaf Latte,Coffee,Hot,S,1,85,0,85,Walk-in,QR/PromptPay,0,New,Whipped Cream
+ORD2601110900008,2026-01-11,Sun,9,Morning Peak,Americano,Coffee,Hot,L,1,85,0,85,Walk-in,QR/PromptPay,0,New,None
+ORD2601111500009,2026-01-11,Sun,15,Afternoon Peak,Americano,Coffee,Hot,S,1,60,10,50,Walk-in,QR/PromptPay,1,New,Oat Milk
+ORD2601131600010,2026-01-13,Tue,16,Late,Mocha,Coffee,Hot,M,3,95,0,285,Walk-in,Card,0,Returning,None
+ORD2601111000011,2026-01-11,Sun,10,Morning Peak,Matcha Latte,Tea,Iced,S,2,85,0,170,Walk-in,QR/PromptPay,0,Returning,None
+ORD2601140900012,2026-01-14,Wed,9,Morning Peak,Iced Latte,Coffee,Iced,L,1,105,0,105,Line Man/Delivery,QR/PromptPay,0,Returning,None
+ORD2601221100013,2026-01-22,Thu,11,Midday,Lemon Tea,Tea,Iced,M,1,75,0,75,Grab/Delivery,QR/PromptPay,0,Returning,None
+ORD2601171100014,2026-01-17,Sat,11,Midday,Brownie,Bakery,-,-,1,65,0,65,Walk-in,Cash,0,Returning,None`;
+                parseCSV(csvData);
+            }
+        }
+
+        // Parse CSV
+        function parseCSV(csvText) {
+            const lines = csvText.trim().split('\n');
+            const headers = lines[0].split(',');
+            globalData = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',');
+                const row = {};
+                headers.forEach((header, index) => {
+                    row[header.trim()] = values[index]?.trim() || '';
+                });
+                globalData.push(row);
+            }
+
+            processData();
+            addChartClickHandlers();
+        }
+
+        // Process Data
+        function processData() {
+            if (!globalData || globalData.length === 0) {
+                alert('กรุณาเลือกไฟล์ข้อมูลหรือโหลด Sample Data');
+                return;
+            }
+
+            // Clear filters when loading new data
+            clearAllFilters();
+
+            // Ensure data has required fields
+            const requiredFields = ['net_sales_thb', 'qty', 'order_id', 'category', 'channel', 'payment_method', 'customer_type', 'hot_iced', 'size', 'add_on', 'promo_flag', 'day_of_week', 'hour'];
+            const firstRow = globalData[0];
+            
+            if (!firstRow.net_sales_thb && !firstRow['net_sales_thb']) {
+                alert('รูปแบบไฟล์ไม่ถูกต้อง กรุณาใช้ไฟล์ CSV/XLSX ที่มีข้อมูลยอดขาย');
+                return;
+            }
+
+            calculateKPIs();
+        }
+
+        // Calculate All KPIs
+        function calculateKPIs() {
+            const data = filteredData.length > 0 ? filteredData : globalData;
+
+            // Basic calculations
+            const totalRevenue = data.reduce((sum, row) => sum + parseFloat(row.net_sales_thb || 0), 0);
+            const totalOrders = new Set(data.map(row => row.order_id)).size;
+            const totalItems = data.reduce((sum, row) => sum + parseInt(row.qty || 0), 0);
+            const totalGrossSales = data.reduce((sum, row) => sum + (parseFloat(row.unit_price_thb || 0) * parseInt(row.qty || 0)), 0);
+            const totalDiscount = data.reduce((sum, row) => sum + parseFloat(row.discount_thb || 0), 0);
+
+            // AOV
+            const aov = totalRevenue / totalOrders;
+
+            // New vs Returning
+            const newCustomers = data.filter(row => row.customer_type === 'New').length;
+            const returningCustomers = data.filter(row => row.customer_type === 'Returning').length;
+            const customerMix = `${newCustomers} : ${returningCustomers}`;
+            const retentionRate = (returningCustomers / data.length * 100);
+
+            // Items per Order
+            const itemsPerOrder = totalItems / totalOrders;
+
+            // Discount Rate
+            const discountRate = (totalDiscount / totalGrossSales * 100);
+
+            // Add-on Rate
+            const addonOrders = data.filter(row => row.add_on && row.add_on !== 'None').length;
+            const addonRate = (addonOrders / data.length * 100);
+
+            // Hot vs Iced
+            const hotOrders = data.filter(row => row.hot_iced === 'Hot').length;
+            const icedOrders = data.filter(row => row.hot_iced === 'Iced').length;
+            const hotIcedRatio = hotOrders && icedOrders ? `${(hotOrders/icedOrders).toFixed(1)}` : 'N/A';
+
+            // Channel Mix
+            const channelData = {};
+            data.forEach(row => {
+                const ch = row.channel || 'Unknown';
+                channelData[ch] = (channelData[ch] || 0) + parseFloat(row.net_sales_thb || 0);
+            });
+
+            // Walk-in vs Delivery
+            const walkinOrders = data.filter(row => row.channel === 'Walk-in').length;
+            const deliveryOrders = data.filter(row => row.channel && row.channel !== 'Walk-in').length;
+            const walkinDelivery = `${walkinOrders} : ${deliveryOrders}`;
+
+            // Payment Method
+            const paymentData = {};
+            data.forEach(row => {
+                const pm = row.payment_method || 'Unknown';
+                paymentData[pm] = (paymentData[pm] || 0) + 1;
+            });
+
+            // Category Mix
+            const categoryData = {};
+            data.forEach(row => {
+                const cat = row.category || 'Unknown';
+                categoryData[cat] = (categoryData[cat] || 0) + parseFloat(row.net_sales_thb || 0);
+            });
+
+            // Size Preference
+            const sizeData = {};
+            data.forEach(row => {
+                const size = row.size || 'Unknown';
+                sizeData[size] = (sizeData[size] || 0) + 1;
+            });
+
+            // Top Products
+            const productData = {};
+            data.forEach(row => {
+                const product = row.menu_item || 'Unknown';
+                if (!productData[product]) {
+                    productData[product] = { qty: 0, sales: 0 };
+                }
+                productData[product].qty += parseInt(row.qty || 0);
+                productData[product].sales += parseFloat(row.net_sales_thb || 0);
+            });
+
+            const topProducts = Object.entries(productData)
+                .sort((a, b) => b[1].sales - a[1].sales)
+                .slice(0, 8);
+
+            // Daily Pattern
+            const dayOrder = { 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6, 'Sun': 7 };
+            const dailyData = {};
+            data.forEach(row => {
+                const day = row.day_of_week || 'Unknown';
+                dailyData[day] = (dailyData[day] || 0) + parseFloat(row.net_sales_thb || 0);
+            });
+
+            // Hourly Pattern
+            const hourlyData = {};
+            data.forEach(row => {
+                const hour = parseInt(row.hour || 0);
+                hourlyData[hour] = (hourlyData[hour] || 0) + parseFloat(row.net_sales_thb || 0);
+            });
+
+            // Promo Conversion
+            const promoOrders = data.filter(row => row.promo_flag == 1).length;
+            const promoRate = (promoOrders / data.length * 100);
+
+            // Avg Price
+            const avgPrice = totalRevenue / totalItems;
+
+            // Avg Discount per Order
+            const avgDiscount = totalDiscount / totalOrders;
+
+            // Update UI
+            updateDashboard({
+                totalRevenue, totalOrders, totalItems, aov, newCustomers,
+                customerMix, retentionRate, itemsPerOrder, discountRate,
+                addonRate, hotIcedRatio, channelData, walkinDelivery,
+                paymentData, categoryData, sizeData, topProducts, dailyData,
+                hourlyData, promoRate, avgPrice, avgDiscount
+            });
+        }
+
+        // Update Dashboard UI
+        function updateDashboard(kpis) {
+            // Summary Row
+            document.getElementById('totalRevenue').textContent = formatNumber(kpis.totalRevenue) + ' ฿';
+            document.getElementById('totalOrders').textContent = formatNumber(kpis.totalOrders);
+            document.getElementById('avgOrderValue').textContent = formatNumber(kpis.aov) + ' ฿';
+            document.getElementById('totalItems').textContent = formatNumber(kpis.totalItems);
+            document.getElementById('newCustomers').textContent = kpis.newCustomers;
+            document.getElementById('avgPrice').textContent = formatNumber(kpis.avgPrice) + ' ฿';
+
+            // Sales KPIs
+            document.getElementById('kpiTotalRevenue').textContent = formatNumber(kpis.totalRevenue) + ' ฿';
+            document.getElementById('kpiAOV').textContent = formatNumber(kpis.aov) + ' ฿';
+            
+            const discountEl = document.getElementById('kpiDiscountRate');
+            discountEl.textContent = kpis.discountRate.toFixed(1) + '%';
+            discountEl.className = 'kpi-value ' + (kpis.discountRate > 10 ? 'negative' : 'positive');
+            document.getElementById('discountProgress').style.width = Math.min(kpis.discountRate * 5, 100) + '%';
+
+            // Productivity KPIs
+            document.getElementById('kpiItemsPerOrder').textContent = kpis.itemsPerOrder.toFixed(2);
+            document.getElementById('kpiAddonRate').textContent = kpis.addonRate.toFixed(1) + '%';
+            document.getElementById('addonProgress').style.width = kpis.addonRate + '%';
+            document.getElementById('kpiHotIced').textContent = kpis.hotIcedRatio;
+
+            // Customer KPIs
+            document.getElementById('kpiCustomerMix').textContent = kpis.customerMix;
+            document.getElementById('retentionProgress').style.width = kpis.retentionRate + '%';
+            document.getElementById('kpiRetention').textContent = kpis.retentionRate.toFixed(1) + '%';
+            document.getElementById('kpiPromo').textContent = kpis.promoRate.toFixed(1) + '%';
+
+            // Channel KPIs
+            document.getElementById('kpiWalkinDelivery').textContent = kpis.walkinDelivery;
+            
+            // Render Channel Chart
+            const channelMax = Math.max(...Object.values(kpis.channelData));
+            let channelHTML = '';
+            Object.entries(kpis.channelData).forEach(([channel, value]) => {
+                const percent = (value / channelMax * 100);
+                const color = channel === 'Walk-in' ? '#10B981' : (channel.includes('Grab') ? '#F59E0B' : '#8B5CF6');
+                channelHTML += `
+                    <div class="bar-row">
+                        <div class="bar-label">${channel.substring(0, 10)}</div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width: ${percent}%; background: ${color};"></div>
+                        </div>
+                        <div class="bar-value">${formatNumber(value)}</div>
+                    </div>`;
+            });
+            document.getElementById('channelChart').innerHTML = channelHTML;
+
+            // Render Payment Chart
+            const paymentMax = Math.max(...Object.values(kpis.paymentData));
+            let paymentHTML = '';
+            Object.entries(kpis.paymentData).forEach(([method, count]) => {
+                const percent = (count / paymentMax * 100);
+                const color = method.includes('QR') ? '#3B82F6' : (method === 'Cash' ? '#F59E0B' : '#EC4899');
+                paymentHTML += `
+                    <div class="bar-row">
+                        <div class="bar-label">${method.substring(0, 8)}</div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width: ${percent}%; background: ${color};"></div>
+                        </div>
+                        <div class="bar-value">${count}</div>
+                    </div>`;
+            });
+            document.getElementById('paymentChart').innerHTML = paymentHTML;
+
+            // Product KPIs - Top Products
+            let topProductsHTML = '';
+            kpis.topProducts.forEach(([product, data]) => {
+                topProductsHTML += `
+                    <tr>
+                        <td>${product.substring(0, 15)}</td>
+                        <td>${data.qty}</td>
+                        <td>${formatNumber(data.sales)} ฿</td>
+                    </tr>`;
+            });
+            document.getElementById('topProductsBody').innerHTML = topProductsHTML;
+
+            // Category Chart
+            const catMax = Math.max(...Object.values(kpis.categoryData));
+            let categoryHTML = '';
+            Object.entries(kpis.categoryData).forEach(([cat, value]) => {
+                const percent = (value / catMax * 100);
+                const colors = { 'Coffee': '#3B82F6', 'Tea': '#10B981', 'Bakery': '#F59E0B', 'Soda': '#8B5CF6', 'Non-Coffee': '#EC4899' };
+                categoryHTML += `
+                    <div class="bar-row">
+                        <div class="bar-label">${cat}</div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width: ${percent}%; background: ${colors[cat] || '#666'};"></div>
+                        </div>
+                        <div class="bar-value">${(value/kpis.totalRevenue*100).toFixed(0)}%</div>
+                    </div>`;
+            });
+            document.getElementById('categoryChart').innerHTML = categoryHTML;
+
+            // Size Chart
+            const sizeMax = Math.max(...Object.values(kpis.sizeData));
+            let sizeHTML = '';
+            Object.entries(kpis.sizeData).forEach(([size, count]) => {
+                const percent = (count / sizeMax * 100);
+                sizeHTML += `
+                    <div class="bar-row">
+                        <div class="bar-label">${size}</div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width: ${percent}%; background: #10B981;"></div>
+                        </div>
+                        <div class="bar-value">${(count/kpis.totalItems*100).toFixed(0)}%</div>
+                    </div>`;
+            });
+            document.getElementById('sizeChart').innerHTML = sizeHTML;
+
+            // Price KPIs
+            document.getElementById('kpiAvgPrice').textContent = formatNumber(kpis.avgPrice) + ' ฿';
+            document.getElementById('kpiAvgDiscount').textContent = formatNumber(kpis.avgDiscount) + ' ฿';
+            document.getElementById('kpiAvgDiscount').className = 'kpi-value ' + (kpis.avgDiscount > 10 ? 'negative' : 'positive');
+
+            // Daily Chart
+            const dayOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            const dailyMax = Math.max(...Object.values(kpis.dailyData));
+            let dailyHTML = '';
+            dayOrder.forEach(day => {
+                const value = kpis.dailyData[day] || 0;
+                const height = (value / dailyMax * 100);
+                dailyHTML += `<div class="mini-bar" style="height: ${height}%;" title="${day}: ${formatNumber(value)} ฿"></div>`;
+            });
+            document.getElementById('dailyChart').innerHTML = dailyHTML;
+
+            // Hourly Chart
+            const hourlyValues = [];
+            for (let h = 8; h <= 17; h++) {
+                hourlyValues.push(kpis.hourlyData[h] || 0);
+            }
+            const hourlyMax = Math.max(...hourlyValues);
+            let hourlyHTML = '';
+            for (let h = 8; h <= 17; h++) {
+                const value = kpis.hourlyData[h] || 0;
+                const height = hourlyMax ? (value / hourlyMax * 100) : 0;
+                hourlyHTML += `<div class="mini-bar" style="height: ${height}%;" title="${h}:00 - ${formatNumber(value)} ฿"></div>`;
+            }
+            document.getElementById('hourlyChart').innerHTML = hourlyHTML;
+            
+            // Re-add click handlers after rendering charts
+            setTimeout(() => addChartClickHandlers(), 100);
+        }
+
+        // Format Number
+        function formatNumber(num) {
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'K';
+            }
+            return num.toFixed(num % 1 === 0 ? 0 : 1);
+        }
+
+        // Auto-load sample data on startup
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSampleData();
+        });
+
+        // ESC key to close modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coffee Shop Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-size: 16px;
+            font-family: 'Segoe UI', 'Kanit', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .dashboard-container {
+            max-width: 1550px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 20px;
+            color: white;
+        }
+        .header h1 {
+            font-size: 32px;
+            font-weight: 700;
+        }
+        .import-section {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .import-section input[type="file"] {
+            display: none;
+        }
+        .import-btn {
+            padding: 12px 24px;
+            background: white;
+            color: #667eea;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .import-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+        .dimension-section {
+            margin-bottom: 30px;
+        }
+        .dimension-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 20px;
+            padding: 15px 25px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .dimension-title.sales { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .dimension-title.productivity { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .dimension-title.customer { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .dimension-title.channel { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+        .dimension-title.product { background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); color: #333; }
+        .dimension-title.price { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #333; }
+        
+        .bento-grid {
+            display: grid;
+            gap: 20px;
+        }
+        .bento-grid.kpi-4 { grid-template-columns: repeat(4, 1fr); }
+        .bento-grid.kpi-3 { grid-template-columns: repeat(3, 1fr); }
+        .bento-grid.kpi-2 { grid-template-columns: repeat(2, 1fr); }
+        
+        .bento-box {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: all 0.3s;
+        }
+        .bento-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        .bento-box.large { grid-column: span 2; grid-row: span 2; }
+        .bento-box.wide { grid-column: span 2; }
+        .bento-box.tall { grid-row: span 2; }
+        
+        .kpi-label {
+            font-size: 14px;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .kpi-value {
+            font-size: 42px;
+            font-weight: 800;
+            color: white;
+            margin-bottom: 10px;
+        }
+        .kpi-value.positive { color: #43e97b; }
+        .kpi-value.negative { color: #f5576c; }
+        .kpi-value.warning { color: #fee140; }
+        .kpi-desc {
+            font-size: 13px;
+            color: rgba(255,255,255,0.6);
+            line-height: 1.5;
+        }
+        .kpi-target {
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .chart-container {
+            width: 100%;
+            height: 200px;
+            margin-top: 15px;
+        }
+        .bar-chart {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-around;
+            height: 100%;
+            padding: 10px 0;
+        }
+        .bar {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+            margin: 0 3px;
+        }
+        .bar-fill {
+            width: 100%;
+            max-width: 40px;
+            border-radius: 8px 8px 0 0;
+            transition: all 0.5s;
+        }
+        .bar-label {
+            font-size: 11px;
+            color: rgba(255,255,255,0.6);
+            margin-top: 8px;
+            text-align: center;
+        }
+        .bar-value {
+            font-size: 11px;
+            color: white;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 6px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 1s ease;
+        }
+        .mini-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .mini-stat {
+            background: rgba(255,255,255,0.05);
+            padding: 15px;
+            border-radius: 12px;
+        }
+        .mini-stat-label {
+            font-size: 11px;
+            color: rgba(255,255,255,0.5);
+            text-transform: uppercase;
+        }
+        .mini-stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+            margin-top: 5px;
+        }
+        .donut-chart {
+            width: 180px;
+            height: 180px;
+            margin: 20px auto;
+            position: relative;
+        }
+        .donut-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+        .donut-center-value {
+            font-size: 28px;
+            font-weight: 800;
+            color: white;
+        }
+        .donut-center-label {
+            font-size: 12px;
+            color: rgba(255,255,255,0.6);
+        }
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 20px;
+            justify-content: center;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: rgba(255,255,255,0.8);
+        }
+        .legend-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+        }
+        .table-container {
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        th {
+            background: rgba(255,255,255,0.1);
+            color: white;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+        td {
+            color: rgba(255,255,255,0.8);
+            font-size: 14px;
+        }
+        tr:hover td {
+            background: rgba(255,255,255,0.05);
+        }
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-good { background: rgba(67, 233, 123, 0.2); color: #43e97b; }
+        .status-warning { background: rgba(254, 225, 64, 0.2); color: #fee140; }
+        .status-bad { background: rgba(245, 87, 108, 0.2); color: #f5576c; }
+        .empty-state {
+            text-align: center;
+            padding: 60px;
+            color: rgba(255,255,255,0.5);
+        }
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+        .color-1 { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .color-2 { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .color-3 { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .color-4 { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+        .color-5 { background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); }
+        .color-6 { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-in {
+            animation: fadeIn 0.5s ease forwards;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="header">
+            <h1>☕ Coffee Shop Dashboard</h1>
+            <div class="import-section">
+                <label class="import-btn">
+                    📁 Import CSV
+                    <input type="file" id="csvInput" accept=".csv">
+                </label>
+                <label class="import-btn">
+                    📊 Import XLSX
+                    <input type="file" id="xlsxInput" accept=".xlsx">
+                </label>
+            </div>
+        </div>
+
+        <div id="dashboard">
+            <div class="empty-state">
+                <div class="empty-state-icon">📈</div>
+                <h2>กรุณานำเข้าข้อมูล</h2>
+                <p>Import ไฟล์ CSV หรือ XLSX เพื่อแสดง Dashboard</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let globalData = [];
+
+        document.getElementById('csvInput').addEventListener('change', handleCSVImport);
+        document.getElementById('xlsxInput').addEventListener('change', handleXLSXImport);
+
+        function handleCSVImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            console.log('Starting CSV import...');
+            console.log('PapaParse available:', typeof Papa !== 'undefined');
+            
+            if (typeof Papa === 'undefined') {
+                alert('PapaParse library not loaded! Please check internet connection.');
+                return;
+            }
+            
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    console.log('Parse complete, errors:', results.errors);
+                    if (results.errors.length > 0) {
+                        console.error('CSV Parse Errors:', results.errors);
+                    }
+                    globalData = results.data;
+                    console.log('CSV Loaded:', globalData.length, 'rows');
+                    console.log('Sample row:', globalData[0]);
+                    try {
+                        renderDashboard(globalData);
+                    } catch(err) {
+                        console.error('Render error:', err);
+                        alert('Error rendering dashboard: ' + err.message);
+                    }
+                },
+                error: function(err) {
+                    console.error('CSV Error:', err);
+                    alert('Error loading CSV: ' + err.message);
+                }
+            });
+        }
+
+        function handleXLSXImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            console.log('Starting XLSX import...');
+            console.log('XLSX available:', typeof XLSX !== 'undefined');
+            
+            if (typeof XLSX === 'undefined') {
+                alert('XLSX library not loaded! Please check internet connection.');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const data = new Uint8Array(event.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    globalData = XLSX.utils.sheet_to_json(firstSheet);
+                    console.log('XLSX Loaded:', globalData.length, 'rows');
+                    console.log('Sample row:', globalData[0]);
+                    renderDashboard(globalData);
+                } catch (err) {
+                    console.error('XLSX Error:', err);
+                    alert('Error loading XLSX: ' + err.message);
+                }
+            };
+            reader.onerror = function() {
+                alert('Error reading file');
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function renderDashboard(data) {
+            console.log('Rendering dashboard with', data.length, 'rows');
+            
+            if (!data || data.length === 0) {
+                alert('No data loaded!');
+                return;
+            }
+            
+            // Check required columns
+            const sampleRow = data[0];
+            console.log('Sample row keys:', Object.keys(sampleRow));
+            
+            const requiredCols = ['net_sales_thb', 'order_id', 'qty'];
+            const missingCols = requiredCols.filter(col => !(col in sampleRow));
+            if (missingCols.length > 0) {
+                alert('Missing columns: ' + missingCols.join(', '));
+                return;
+            }
+            
+            const kpis = calculateKPIs(data);
+            let html = '';
+            
+            html += renderSalesSection(kpis);
+            html += renderProductivitySection(kpis);
+            html += renderCustomerSection(kpis);
+            html += renderChannelSection(kpis);
+            html += renderProductSection(kpis);
+            html += renderPriceSection(kpis);
+            
+            document.getElementById('dashboard').innerHTML = html;
+        }
+
+        function calculateKPIs(data) {
+            console.log('Calculating KPIs...');
+            
+            const safeNum = (val) => {
+                if (val === null || val === undefined || val === '') return 0;
+                const num = parseFloat(val);
+                return isNaN(num) ? 0 : num;
+            };
+            
+            const safeInt = (val) => {
+                if (val === null || val === undefined || val === '') return 0;
+                const num = parseInt(val);
+                return isNaN(num) ? 0 : num;
+            };
+            
+            const totalRevenue = data.reduce((sum, d) => sum + safeNum(d.net_sales_thb), 0);
+            const totalOrders = new Set(data.map(d => d.order_id)).size;
+            const totalItems = data.reduce((sum, d) => sum + safeInt(d.qty), 0);
+            const totalDiscount = data.reduce((sum, d) => sum + safeNum(d.discount_thb), 0);
+            const grossSales = data.reduce((sum, d) => sum + (safeNum(d.unit_price_thb) * safeInt(d.qty)), 0);
+            
+            console.log('Total Revenue:', totalRevenue);
+            console.log('Total Orders:', totalOrders);
+            
+            const channelStats = {};
+            data.forEach(d => {
+                const ch = d.channel || 'Other';
+                channelStats[ch] = (channelStats[ch] || 0) + (parseFloat(d.net_sales_thb) || 0);
+            });
+            
+            const categoryStats = {};
+            data.forEach(d => {
+                const cat = d.category || 'Other';
+                categoryStats[cat] = (categoryStats[cat] || 0) + (parseFloat(d.net_sales_thb) || 0);
+            });
+            
+            const menuStats = {};
+            data.forEach(d => {
+                const menu = d.menu_item || 'Other';
+                menuStats[menu] = (menuStats[menu] || 0) + (parseInt(d.qty) || 0);
+            });
+            
+            const sizeStats = {};
+            data.forEach(d => {
+                const size = d.size || 'Other';
+                sizeStats[size] = (sizeStats[size] || 0) + 1;
+            });
+            
+            const hotCount = data.filter(d => d.hot_iced === 'Hot').length;
+            const icedCount = data.filter(d => d.hot_iced === 'Iced').length;
+            
+            const customerTypeStats = {};
+            data.forEach(d => {
+                const ct = d.customer_type || 'Other';
+                customerTypeStats[ct] = (customerTypeStats[ct] || 0) + 1;
+            });
+            
+            const promoCount = data.filter(d => d.promo_flag == 1).length;
+            
+            const paymentStats = {};
+            data.forEach(d => {
+                const pm = d.payment_method || 'Other';
+                paymentStats[pm] = (paymentStats[pm] || 0) + 1;
+            });
+            
+            const timeSlotStats = {};
+            data.forEach(d => {
+                const ts = d.time_slot || 'Other';
+                timeSlotStats[ts] = (timeSlotStats[ts] || 0) + (parseFloat(d.net_sales_thb) || 0);
+            });
+            
+            const dayStats = {};
+            data.forEach(d => {
+                const day = d.day_of_week || 'Other';
+                dayStats[day] = (dayStats[day] || 0) + (parseFloat(d.net_sales_thb) || 0);
+            });
+            
+            const hourStats = {};
+            data.forEach(d => {
+                const hour = parseInt(d.hour) || 0;
+                hourStats[hour] = (hourStats[hour] || 0) + (parseFloat(d.net_sales_thb) || 0);
+            });
+            
+            const addOnStats = {};
+            data.forEach(d => {
+                const ao = d.add_on || 'None';
+                addOnStats[ao] = (addOnStats[ao] || 0) + 1;
+            });
+            
+            return {
+                totalRevenue,
+                totalOrders,
+                totalItems,
+                totalDiscount,
+                grossSales,
+                aov: totalRevenue / totalOrders,
+                discountRate: (totalDiscount / grossSales) * 100,
+                itemsPerOrder: totalItems / totalOrders,
+                peakEfficiency: (timeSlotStats['Morning Peak'] + timeSlotStats['Afternoon Peak']) / totalRevenue * 100,
+                addOnRate: ((data.length - (addOnStats['None'] || 0)) / data.length) * 100,
+                hotIcedRatio: hotCount / icedCount,
+                returningRatio: (customerTypeStats['Returning'] / data.length) * 100,
+                promoRate: (promoCount / data.length) * 100,
+                avgPrice: totalRevenue / totalItems,
+                channelStats,
+                categoryStats,
+                menuStats,
+                sizeStats,
+                paymentStats,
+                timeSlotStats,
+                dayStats,
+                hourStats,
+                addOnStats
+            };
+        }
+
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB', maximumFractionDigits: 0 }).format(val);
+        }
+
+        function formatNumber(val) {
+            return new Intl.NumberFormat('th-TH').format(val);
+        }
+
+        function renderSalesSection(kpis) {
+            const colors = ['#f093fb', '#4facfe', '#43e97b', '#fa709a'];
+            const dayData = Object.entries(kpis.dayStats).sort((a,b) => b[1] - a[1]);
+            const maxDay = Math.max(...Object.values(kpis.dayStats));
+            
+            let dayBars = dayData.map(([day, val], i) => `
+                <div class="bar">
+                    <div class="bar-value">${formatCurrency(val)}</div>
+                    <div class="bar-fill" style="height: ${(val/maxDay)*150}px; background: ${colors[i]}"></div>
+                    <div class="bar-label">${day}</div>
+                </div>
+            `).join('');
+
+            return `
+            <div class="dimension-section animate-in">
+                <div class="dimension-title sales">💰 มิติยอดขาย (Sales)</div>
+                <div class="bento-grid kpi-4">
+                    <div class="bento-box">
+                        <div class="kpi-label">Total Revenue</div>
+                        <div class="kpi-value positive">${formatCurrency(kpis.totalRevenue)}</div>
+                        <div class="kpi-desc">รายได้รวมจากการขายทั้งหมด</div>
+                        <div class="kpi-target">Target: เติบโต > 10%</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Average Order Value</div>
+                        <div class="kpi-value">${formatCurrency(kpis.aov)}</div>
+                        <div class="kpi-desc">มูลค่าคำสั่งซื้อเฉลี่ยต่อออร์เดอร์</div>
+                        <div class="kpi-target">Target: > 150 บาท</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Total Orders</div>
+                        <div class="kpi-value">${formatNumber(kpis.totalOrders)}</div>
+                        <div class="kpi-desc">จำนวนคำสั่งซื้อทั้งหมด</div>
+                        <div class="kpi-target">Target: เติบโตเดือนต่อเดือน</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Discount Rate</div>
+                        <div class="kpi-value ${kpis.discountRate > 10 ? 'negative' : 'positive'}">${kpis.discountRate.toFixed(1)}%</div>
+                        <div class="kpi-desc">สัดส่วนส่วนลดต่อยอดขาย</div>
+                        <div class="kpi-target">Target: < 10%</div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${Math.min(kpis.discountRate * 10, 100)}%; background: ${kpis.discountRate > 10 ? '#f5576c' : '#43e97b'}"></div>
+                        </div>
+                    </div>
+                    <div class="bento-box wide">
+                        <div class="kpi-label">📊 Daily Revenue Pattern - ยอดขายรายวัน</div>
+                        <div class="bar-chart">${dayBars}</div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderProductivitySection(kpis) {
+            const colors = ['#f093fb', '#4facfe', '#43e97b', '#fa709a'];
+            const tsData = Object.entries(kpis.timeSlotStats).sort((a,b) => b[1] - a[1]);
+            const maxTS = Math.max(...Object.values(kpis.timeSlotStats));
+            
+            let tsBars = tsData.map(([ts, val], i) => `
+                <div class="bar">
+                    <div class="bar-value">${formatCurrency(val)}</div>
+                    <div class="bar-fill" style="height: ${(val/maxTS)*150}px; background: ${colors[i]}"></div>
+                    <div class="bar-label">${ts}</div>
+                </div>
+            `).join('');
+
+            return `
+            <div class="dimension-section animate-in">
+                <div class="dimension-title productivity">⚡ มิติผลิตภาพ (Productivity)</div>
+                <div class="bento-grid kpi-4">
+                    <div class="bento-box">
+                        <div class="kpi-label">Items per Order</div>
+                        <div class="kpi-value ${kpis.itemsPerOrder >= 1.5 ? 'positive' : 'warning'}">${kpis.itemsPerOrder.toFixed(2)}</div>
+                        <div class="kpi-desc">จำนวนรายการเฉลี่ยต่อคำสั่งซื้อ</div>
+                        <div class="kpi-target">Target: >= 1.5</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Peak Hour Efficiency</div>
+                        <div class="kpi-value ${kpis.peakEfficiency >= 60 ? 'positive' : 'warning'}">${kpis.peakEfficiency.toFixed(1)}%</div>
+                        <div class="kpi-desc">ประสิทธิภาพในช่วง Peak</div>
+                        <div class="kpi-target">Target: >= 60%</div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${kpis.peakEfficiency}%; background: ${kpis.peakEfficiency >= 60 ? '#43e97b' : '#fee140'}"></div>
+                        </div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Add-on Attachment</div>
+                        <div class="kpi-value ${kpis.addOnRate >= 20 ? 'positive' : 'warning'}">${kpis.addOnRate.toFixed(1)}%</div>
+                        <div class="kpi-desc">อัตราการซื้อสินค้าเพิ่มเติม</div>
+                        <div class="kpi-target">Target: >= 20%</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Hot vs Iced Ratio</div>
+                        <div class="kpi-value">${kpis.hotIcedRatio.toFixed(2)}</div>
+                        <div class="kpi-desc">สัดส่วนร้อน vs เย็น</div>
+                        <div class="kpi-target">ติดตามตามฤดูกาล</div>
+                    </div>
+                    <div class="bento-box wide">
+                        <div class="kpi-label">⏰ Time Slot Performance - ประสิทธิภาพแต่ละช่วงเวลา</div>
+                        <div class="bar-chart">${tsBars}</div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderCustomerSection(kpis) {
+            const colors = ['#43e97b', '#fa709a'];
+            const ctData = Object.entries({ 'ลูกค้าประจำ': kpis.returningRatio, 'ลูกค้าใหม่': 100 - kpis.returningRatio });
+            
+            return `
+            <div class="dimension-section animate-in">
+                <div class="dimension-title customer">👥 มิติลูกค้า (Customer)</div>
+                <div class="bento-grid kpi-3">
+                    <div class="bento-box">
+                        <div class="kpi-label">Returning Customer Rate</div>
+                        <div class="kpi-value ${kpis.returningRatio >= 60 ? 'positive' : 'warning'}">${kpis.returningRatio.toFixed(1)}%</div>
+                        <div class="kpi-desc">สัดส่วนลูกค้าประจำ</div>
+                        <div class="kpi-target">Target: >= 60%</div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${kpis.returningRatio}%; background: ${kpis.returningRatio >= 60 ? '#43e97b' : '#fee140'}"></div>
+                        </div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">New Customer Rate</div>
+                        <div class="kpi-value">${(100 - kpis.returningRatio).toFixed(1)}%</div>
+                        <div class="kpi-desc">สัดส่วนลูกค้าใหม่</div>
+                        <div class="kpi-target">Target: 30-40%</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Promo Conversion Rate</div>
+                        <div class="kpi-value ${kpis.promoRate >= 15 ? 'positive' : 'warning'}">${kpis.promoRate.toFixed(1)}%</div>
+                        <div class="kpi-desc">อัตราการใช้โปรโมชั่น</div>
+                        <div class="kpi-target">Target: >= 15%</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">👥 Customer Mix</div>
+                        <div class="donut-chart">
+                            <svg viewBox="0 0 180 180">
+                                <circle cx="90" cy="90" r="70" fill="none" stroke="#fa709a" stroke-width="20" stroke-dasharray="${(100-kpis.returningRatio)*4.4} 440" transform="rotate(-90 90 90)"/>
+                                <circle cx="90" cy="90" r="70" fill="none" stroke="#43e97b" stroke-width="20" stroke-dasharray="${kpis.returningRatio*4.4} 440" stroke-dashoffset="${-(100-kpis.returningRatio)*4.4}" transform="rotate(-90 90 90)"/>
+                            </svg>
+                            <div class="donut-center">
+                                <div class="donut-center-value">${formatNumber(kpis.totalOrders)}</div>
+                                <div class="donut-center-label">Orders</div>
+                            </div>
+                        </div>
+                        <div class="legend">
+                            <div class="legend-item"><div class="legend-color" style="background:#43e97b"></div> ลูกค้าประจำ ${kpis.returningRatio.toFixed(1)}%</div>
+                            <div class="legend-item"><div class="legend-color" style="background:#fa709a"></div> ลูกค้าใหม่ ${(100-kpis.returningRatio).toFixed(1)}%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderChannelSection(kpis) {
+            const colors = ['#f093fb', '#4facfe', '#43e97b', '#fa709a'];
+            const chData = Object.entries(kpis.channelStats).sort((a,b) => b[1] - a[1]);
+            const totalCh = Object.values(kpis.channelStats).reduce((a,b) => a+b, 0);
+            
+            let chBars = chData.map(([ch, val], i) => `
+                <div class="bar">
+                    <div class="bar-value">${((val/totalCh)*100).toFixed(0)}%</div>
+                    <div class="bar-fill" style="height: ${(val/totalCh)*180}px; background: ${colors[i%4]}"></div>
+                    <div class="bar-label">${ch}</div>
+                </div>
+            `).join('');
+
+            const pmColors = ['#4facfe', '#43e97b', '#fa709a', '#f093fb'];
+            const pmData = Object.entries(kpis.paymentStats).sort((a,b) => b[1] - a[1]);
+            
+            return `
+            <div class="dimension-section animate-in">
+                <div class="dimension-title channel">📡 มิติช่องทาง (Channel)</div>
+                <div class="bento-grid kpi-2">
+                    <div class="bento-box">
+                        <div class="kpi-label">📊 Channel Revenue Mix</div>
+                        <div class="bar-chart" style="height:250px">${chBars}</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">💳 Payment Method Mix</div>
+                        <div class="bar-chart" style="height:250px">
+                            ${pmData.map(([pm, val], i) => `
+                                <div class="bar">
+                                    <div class="bar-value">${((val/data.length)*100).toFixed(0)}%</div>
+                                    <div class="bar-fill" style="height: ${(val/data.length)*180}px; background: ${pmColors[i%4]}"></div>
+                                    <div class="bar-label">${pm}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderProductSection(kpis) {
+            const menuData = Object.entries(kpis.menuStats).sort((a,b) => b[1] - a[1]).slice(0, 8);
+            const colors = ['#f093fb', '#4facfe', '#43e97b', '#fa709a', '#a8edea', '#fee140', '#ff9a9e', '#667eea'];
+            
+            const categoryData = Object.entries(kpis.categoryStats).sort((a,b) => b[1] - a[1]);
+            const totalCat = Object.values(kpis.categoryStats).reduce((a,b) => a+b, 0);
+
+            return `
+            <div class="dimension-section animate-in">
+                <div class="dimension-title product">☕ มิติสินค้า/เมนู (Product)</div>
+                <div class="bento-grid kpi-2">
+                    <div class="bento-box">
+                        <div class="kpi-label">🏆 Top Selling Products - สินค้าขายดี</div>
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>อันดับ</th>
+                                        <th>สินค้า</th>
+                                        <th>จำนวน</th>
+                                        <th>สัดส่วน</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${menuData.map(([menu, qty], i) => `
+                                        <tr>
+                                            <td>${i+1}</td>
+                                            <td>${menu}</td>
+                                            <td>${formatNumber(qty)}</td>
+                                            <td><span class="status-badge status-good" style="background:${colors[i]}33;color:${colors[i]}">${((qty/data.reduce((s,d)=>s+(parseInt(d.qty)||0),0))*100).toFixed(1)}%</span></td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">📊 Category Revenue Mix</div>
+                        <div class="bar-chart" style="height:200px">
+                            ${categoryData.map(([cat, val], i) => `
+                                <div class="bar">
+                                    <div class="bar-value">${((val/totalCat)*100).toFixed(0)}%</div>
+                                    <div class="bar-fill" style="height: ${(val/totalCat)*160}px; background: ${colors[i%4]}"></div>
+                                    <div class="bar-label">${cat}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="mini-stats">
+                            ${Object.entries(kpis.sizeStats).sort((a,b) => b[1]-a[1]).slice(0,4).map(([size, cnt]) => `
+                                <div class="mini-stat">
+                                    <div class="mini-stat-label">Size ${size}</div>
+                                    <div class="mini-stat-value">${((cnt/data.length)*100).toFixed(0)}%</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderPriceSection(kpis) {
+            const hourData = Object.entries(kpis.hourStats).sort((a,b) => a[0] - b[0]);
+            const maxHour = Math.max(...Object.values(kpis.hourStats));
+            const colors = ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#00f2fe'];
+            
+            let hourBars = hourData.map(([hour, val], i) => `
+                <div class="bar">
+                    <div class="bar-value">${formatCurrency(val)}</div>
+                    <div class="bar-fill" style="height: ${(val/maxHour)*150}px; background: ${colors[i%6]}"></div>
+                    <div class="bar-label">${hour}:00</div>
+                </div>
+            `).join('');
+
+            const weekendSales = (kpis.dayStats['Sat'] || 0) + (kpis.dayStats['Sun'] || 0);
+            const weekdaySales = Object.entries(kpis.dayStats).filter(([d]) => !['Sat','Sun'].includes(d)).reduce((s,d) => s+d[1], 0);
+            const weekendRatio = weekendSales / (weekendSales + weekdaySales) * 100;
+
+            return `
+            <div class="dimension-section animate-in">
+                <div class="dimension-title price">💵 มิติราคา (Price & Time)</div>
+                <div class="bento-grid kpi-4">
+                    <div class="bento-box">
+                        <div class="kpi-label">Average Price per Item</div>
+                        <div class="kpi-value">${formatCurrency(kpis.avgPrice)}</div>
+                        <div class="kpi-desc">ราคาเฉลี่ยต่อรายการ</div>
+                        <div class="kpi-target">Target: > 80 บาท</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Avg Discount per Order</div>
+                        <div class="kpi-value ${(kpis.totalDiscount/kpis.totalOrders) > 10 ? 'negative' : 'positive'}">${formatCurrency(kpis.totalDiscount/kpis.totalOrders)}</div>
+                        <div class="kpi-desc">ส่วนลดเฉลี่ยต่อคำสั่งซื้อ</div>
+                        <div class="kpi-target">Target: < 10 บาท</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Weekend Sales Ratio</div>
+                        <div class="kpi-value">${weekendRatio.toFixed(1)}%</div>
+                        <div class="kpi-desc">สัดส่วนยอดขายวันหยุด</div>
+                        <div class="kpi-target">วางแผน workforce</div>
+                    </div>
+                    <div class="bento-box">
+                        <div class="kpi-label">Gross Profit (Est.)</div>
+                        <div class="kpi-value positive">${formatCurrency(kpis.totalRevenue * 0.7)}</div>
+                        <div class="kpi-desc">กำไรขั้นต้นประมาณการ (70%)</div>
+                        <div class="kpi-target">Target: > 60% margin</div>
+                    </div>
+                    <div class="bento-box wide">
+                        <div class="kpi-label">⏰ Hourly Revenue Pattern - ยอดขายรายชั่วโมง</div>
+                        <div class="bar-chart">${hourBars}</div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        // Auto-load sample data if exists
+        fetch('coffee_sales_group1_realistic_1500rows.csv')
+            .then(res => res.text())
+            .then(text => {
+                Papa.parse(text, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        globalData = results.data;
+                        if (globalData.length > 0) {
+                            console.log('Auto-loaded CSV:', globalData.length, 'rows');
+                            renderDashboard(globalData);
+                        }
+                    }
+                });
+            })
+            .catch(err => {
+                console.log('No auto-load file, waiting for user import');
+            });
+    </script>
+</body>
+</html>
